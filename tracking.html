@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Track Your Bus – Live Tracking</title>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <link rel="manifest" href="manifest.json" />
+</head>
+<body>
+  <header class="app-header">
+    <h1 id="track-title" data-i18n="liveTrackingTitle">Live Tracking</h1>
+    <p class="subtitle" id="track-subtitle" data-i18n="subtitleApp">Real-time position, ETA and fare estimate</p>
+    <div style="margin-top:8px">
+      <label class="small muted" for="lang-select">Language</label>
+      <select id="lang-select" class="small" style="margin-left:6px">
+        <option value="en">English</option>
+        <option value="pa">Punjabi</option>
+        <option value="hi">Hindi</option>
+      </select>
+      <label class="small muted" for="theme-select" style="margin-left:12px">Theme</label>
+      <select id="theme-select" class="small" style="margin-left:6px">
+        <option value="">Default</option>
+        <option value="theme-aurora">Aurora</option>
+        <option value="theme-sunset">Sunset</option>
+        <option value="theme-amazon">Amazon</option>
+      </select>
+    </div>
+  </header>
+
+  <main class="container" id="tracking-page">
+    <section class="toolbar">
+      <div class="row wrap gap">
+        <label class="toggle">
+          <input type="checkbox" id="low-data-toggle" />
+          <span data-i18n="lowDataMode">Low-data mode</span>
+        </label>
+        <a class="btn" href="selection.html" data-i18n="changeMode">Change Mode</a>
+        <button class="btn" id="text-only-toggle">Text-only</button>
+        <button class="btn primary" id="locate-me" data-i18n="useMyLocation">Use My Location</button>
+        <label class="toggle">
+          <input type="checkbox" id="reduce-motion-toggle" />
+          <span data-i18n="reduceMotion">Reduce motion</span>
+        </label>
+        <label class="toggle">
+          <input type="checkbox" id="color-boost-toggle" />
+          <span data-i18n="colorBoost">Color Boost</span>
+        </label>
+        <span class="small muted" id="data-usage" aria-live="polite"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <form id="trip-form" class="row wrap gap">
+        <div class="field">
+          <label for="operator" data-i18n="operator">Operator</label>
+          <input id="operator" list="operators" data-i18n-placeholder="operator" placeholder="PRTC / Punjab Roadways / Private" />
+          <datalist id="operators">
+            <option value="PRTC"></option>
+            <option value="Punjab Roadways"></option>
+            <option value="Orbit Coaches"></option>
+            <option value="Others"></option>
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="origin" data-i18n="from">From</label>
+          <input id="origin" data-i18n-placeholder="from" placeholder="e.g. Ludhiana" />
+        </div>
+        <div class="field">
+          <label for="destination" data-i18n="to">To</label>
+          <input id="destination" data-i18n-placeholder="to" placeholder="e.g. Jalandhar" />
+        </div>
+        <button type="submit" class="btn primary" data-i18n="startTracking">Start Tracking</button>
+      </form>
+    </section>
+
+    <section class="grid-2 stretch" id="panels">
+      <div class="card" id="map-card">
+        <h2 data-i18n="liveLocation">Live Location</h2>
+        <div id="map" class="map-placeholder" aria-label="Map placeholder showing last known location">
+          <div class="map-viewport" id="map-viewport">
+            <div id="leaflet" class="leaflet hidden" aria-hidden="true"></div>
+            <div id="gmap" class="gmap hidden" aria-hidden="true"></div>
+            <svg id="map-svg" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <polyline id="route-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <div id="map-dot" class="map-dot" title="Vehicle position"></div>
+            <div id="user-dot" class="map-dot user" title="Your position"></div>
+          </div>
+        </div>
+        <div class="row wrap gap" style="margin-top:8px">
+          <button class="btn" id="center-me" data-i18n="centerMe">Center to Me</button>
+          <button class="btn" id="center-bus" data-i18n="centerBus">Center to Bus</button>
+          <label class="toggle">
+            <input type="checkbox" id="leaflet-toggle" />
+            <span>Leaflet map (OSM)</span>
+          </label>
+          <label class="toggle">
+            <input type="checkbox" id="gmap-toggle" />
+            <span>High detail map</span>
+          </label>
+          <input id="gmap-key" placeholder="Google Maps API Key" class="small" style="min-width:220px" />
+          <button class="btn" id="gmap-load">Load Map</button>
+          <button class="btn success" id="open-ar" data-i18n="arView">AR View</button>
+        </div>
+        <p class="muted small" data-i18n="mapHint">Map simplified for low bandwidth. Switch off text-only to see minimal map.</p>
+      </div>
+
+      <div class="card">
+        <h2 data-i18n="status">Status</h2>
+        <ul class="kv">
+          <li><span data-i18n="lastUpdate">Last Update</span><strong id="last-update">—</strong></li>
+          <li><span data-i18n="position">Position</span><strong id="position">—</strong></li>
+          <li><span data-i18n="yourLocation">Your Location</span><strong id="you">—</strong></li>
+          <li><span data-i18n="distanceToYou">Distance to You</span><strong id="dist">—</strong></li>
+          <li><span data-i18n="speed">Speed</span><strong id="speed">—</strong></li>
+          <li><span data-i18n="eta">ETA</span><strong id="eta">—</strong></li>
+          <li><span data-i18n="delay">Delay</span><strong id="delay">—</strong></li>
+          <li>
+            <span data-i18n="arrivalAlert">Arrival Alert</span>
+            <strong>
+              <label class="toggle small" style="gap:6px">
+                <input type="checkbox" id="alert-enable" />
+                <span data-i18n="notifyWhenEta">Notify when ETA ≤</span>
+                <input id="alert-mins" type="number" min="1" max="60" value="5" style="width:64px" />
+                <span data-i18n="minutes">min</span>
+              </label>
+            </strong>
+          </li>
+          <li><span data-i18n="approxFare">Approx. Fare</span><strong id="fare">—</strong></li>
+        </ul>
+      </div>
+    </section>
+    <section class="grid-2 stretch" id="insights">
+      <div class="card" id="predict-card">
+        <h2 data-i18n="predictTitle">Predictive Insights</h2>
+        <ul class="kv">
+          <li><span data-i18n="predictCrowdLabel">Crowd Level</span><strong id="predict-crowd">—</strong></li>
+          <li><span data-i18n="predictWindowsLabel">Next Best Windows</span><strong id="predict-windows">—</strong></li>
+          <li><span data-i18n="predictRouteTipLabel">Route Tip</span><strong id="predict-variant">—</strong></li>
+        </ul>
+        <div class="row wrap gap">
+          <button class="btn" id="predict-tip" data-i18n="sendTip">Send me a tip</button>
+        </div>
+        <p class="muted small" data-i18n="predictNote">Insights are heuristic and improve as we gather more data.</p>
+      </div>
+
+      <div class="card" id="gamify-card">
+        <h2 data-i18n="gamifyTitle">Leaderboards & Challenges</h2>
+        <div id="gamify-panel"></div>
+        <div class="row wrap gap" style="margin-top:8px">
+          <button class="btn" id="give-feedback" data-i18n="giveFeedback">I gave feedback</button>
+        </div>
+        <p class="muted small" data-i18n="gamifyNote">Earn points for regular use, feedback, and eco-friendly choices.</p>
+      </div>
+    </section>
+    <section class="card" id="explorer-card">
+      <h2 data-i18n="explorerTitle">City Explorer</h2>
+      <div class="row gap wrap">
+        <input id="explorer-query" class="flex-1" data-i18n-placeholder="explorerPlaceholder" placeholder="Search city, town, state..." />
+        <button class="btn" id="explorer-search" data-i18n="explorerSearch">Search</button>
+      </div>
+      <div id="explorer-results" class="gallery" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="explorer-more" data-i18n="loadMore">Load More</button>
+      </div>
+      <p class="muted small">Uses Google Places. Enter API key above and click "Load Map" if not loaded.</p>
+    </section>
+    <!-- Explorer Details Modal -->
+    <div id="explorer-modal" class="modal hidden" aria-hidden="true" role="dialog" aria-modal="true">
+      <div class="modal-backdrop"></div>
+      <div class="modal-sheet" role="document">
+        <div class="row between" style="margin-bottom:8px">
+          <h3 id="explorer-modal-title">Details</h3>
+          <button class="btn" id="explorer-modal-close" data-i18n="close">Close</button>
+        </div>
+        <div id="explorer-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Feedback Modal -->
+    <div id="feedback-modal" class="modal hidden" aria-hidden="true" role="dialog" aria-modal="true">
+      <div class="modal-backdrop"></div>
+      <div class="modal-sheet" role="document">
+        <div class="row between" style="margin-bottom:8px">
+          <h3 id="feedback-modal-title" data-i18n="feedbackTitle">Feedback</h3>
+          <button class="btn" id="feedback-close" data-i18n="close">Close</button>
+        </div>
+        <p class="small muted" data-i18n="feedbackIntro">Tell us what to improve or suggest a feature.</p>
+        <div class="field">
+          <label for="feedback-bus" data-i18n="feedbackBusLabel">Bus number</label>
+          <input id="feedback-bus" type="text" data-i18n-placeholder="feedbackBusPlaceholder" placeholder="e.g. PB-12-1234" />
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="feedback-clean" data-i18n="feedbackCleanlinessLabel">Cleanliness</label>
+            <select id="feedback-clean">
+              <option value="">—</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="feedback-comfort" data-i18n="feedbackComfortLabel">Comfort</label>
+            <select id="feedback-comfort">
+              <option value="">—</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="feedback-text" data-i18n="feedbackMessageLabel">Your suggestion</label>
+          <textarea id="feedback-text" rows="5" data-i18n-placeholder="feedbackMessagePlaceholder" placeholder="Write your suggestion here..." style="width:100%"></textarea>
+        </div>
+        <div class="field">
+          <label for="feedback-contact" data-i18n="feedbackContactLabel">Contact (optional)</label>
+          <input id="feedback-contact" type="text" data-i18n-placeholder="feedbackContactPlaceholder" placeholder="Email or phone (optional)" />
+          <div class="small muted" data-i18n="feedbackOptionalNote">We use this only to follow up on your suggestion.</div>
+        </div>
+        <div class="row gap" style="margin-top:8px">
+          <button class="btn" id="feedback-cancel" data-i18n="feedbackCancel">Cancel</button>
+          <button class="btn success" id="feedback-submit" data-i18n="feedbackSubmit">Submit</button>
+        </div>
+      </div>
+    </div>
+    <section class="card slide-in delay-2" id="route-card">
+      <h2 data-i18n="route">Route</h2>
+      <ol id="route-list" class="route-list"></ol>
+    </section>
+
+    <section class="card slide-in delay-3" id="assistant-card">
+      <h2>Assistant</h2>
+      <div class="assistant">
+        <div id="asst-log" class="asst-log" aria-live="polite"></div>
+        <div class="row gap">
+          <input id="asst-input" class="flex-1" placeholder="Ask about bus, stops, route, ETA..." />
+          <button class="btn" id="asst-send">Ask</button>
+        </div>
+        <div class="row gap" style="margin-top:8px">
+          <label class="toggle small">
+            <input type="checkbox" id="asst-speak" />
+            <span>Speak responses</span>
+          </label>
+          <label class="toggle small">
+            <input type="checkbox" id="asst-google-toggle" />
+            <span>Use Google data</span>
+          </label>
+        </div>
+        <div class="row wrap gap" style="margin-top:8px">
+          <button class="btn" id="asst-near-bus">Nearest stops to bus</button>
+          <button class="btn" id="asst-near-me">Nearest stops to me</button>
+          <select id="asst-stops" style="min-width:240px">
+            <option value="">Select a stop…</option>
+          </select>
+          <button class="btn" id="asst-eta-to-stop">ETA to selected stop</button>
+        </div>
+        <button class="btn" id="load-saved">Load</button>
+        <button class="btn" id="save-favorite">Save as Favorite</button>
+      </div>
+      <p class="muted small">Favorites and recents are stored on this device.</p>
+    </section>
+  </main>
+
+  <!-- Toast container -->
+  <div id="toast" class="toast" aria-live="polite"></div>
+
+  <script defer src="assets/js/i18n.js"></script>
+  <script defer src="assets/js/mockApi.js"></script>
+  <script defer src="assets/js/assistant.js"></script>
+  <script defer src="assets/js/predict.js"></script>
+  <script defer src="assets/js/gamify.js"></script>
+  <script defer src="assets/js/ar.js"></script>
+  <script defer src="assets/js/notifications.js"></script>
+  <script defer src="assets/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "Track Your Bus",
+  "short_name": "TYB",
+  "description": "Real-Time Public Transport Tracking for Punjab",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#0b132b",
+  "theme_color": "#1c2541",
+  "icons": []
+}
